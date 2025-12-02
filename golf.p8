@@ -1,0 +1,428 @@
+pico-8 cartridge // http://www.pico-8.com
+version 42
+__lua__
+--main
+
+mapw=500
+camx=0
+
+smoke={}
+smoket=0
+	
+function
+_init()	
+	ter_init()
+	ldir=0
+	lfrc=2
+	
+	bal={
+		x=128/2,
+		y=128/2,
+		px=0,
+		py=0,
+		r=3,
+		dir=0,
+		spd=0,
+		act=false
+	}
+	local x=flr(bal.x)
+	bal.y=ter[x]-bal.r
+	bal.py=bal.y
+	bal.px=bal.x
+	
+	star={}
+	for i=0,500 do
+		add(star,{
+			x=rnd(mapw),
+			y=rnd(128),
+			c=rnd()
+		})
+	end
+	
+	snow={}
+	for i=0,100 do
+		add(snow,{
+			x=rnd(128),
+			y=rnd(128),
+			dx=0,
+			dy=0,
+			col=rnd(),
+		})
+	end
+end
+
+function
+bal_do()
+	--[[
+	local d=dst(
+		128/2,128/2,
+		bal.x,bal.y)
+	if(abs(d)>32)then
+		local a=dir(
+			128/2,128/2,
+			bal.x,bal.y)
+		bal.x=128/2+cos(a)*32
+		bal.y=128/2+sin(a)*32
+	end
+	]]--
+	
+	local dx=bal.x-bal.px
+	local dy=bal.y-bal.py
+	bal.px=bal.x
+	bal.py=bal.y
+	bal.x+=dx*.99
+	bal.y+=dy+.05
+	bal.dir=dir(dx,dy)+.5
+	bal.spd=abs(dst(dx,dy))
+	
+	if(bal.x<bal.r)then
+		bal.x=bal.r
+		bal.px=bal.x-abs(dx)*.5
+		bounce=abs(dx)
+	end
+	if(bal.x>mapw-bal.r)then
+		bal.x=mapw-bal.r
+		bal.px=bal.x+abs(dx)*.5
+		bounce=abs(dx)
+	end
+		
+	if(smoket>0) smoket-=1
+	
+	---[[
+	local x0=flr(bal.x)-1
+	local x1=flr(bal.x)+1
+	local d=dir(
+		x0,ter[x0],
+		x1,ter[x1])+.25
+	while (1) do
+		local s=side(
+			cos(d)*bal.r+x0,
+			sin(d)*bal.r+ter[x0],
+			cos(d)*bal.r+x1,
+			sin(d)*bal.r+ter[x1],
+			bal.x,
+			bal.y)
+		if(s)then
+			bal.x+=cos(d)*.001
+			bal.y+=sin(d)*.001
+			if(bal.spd>1)then
+				if(smoket==0)then
+					smoket=5
+					add(smoke,{
+						x=(x1+x0)/2,
+						y=ter[(x1+x0)/2],
+						r=2+rnd(2),
+						c=13,
+						d=rnd()
+					})
+				end
+			end
+		else
+			break
+		end
+	end
+	if(abs(ter[x0]-ter[x1])<.5 and
+	   bal.spd<.01)then
+		bal.act=false
+	end
+	--]]
+end
+
+function
+_update60()
+	if(bal.act==false)then
+		if(btn(⬅️))	ldir+=.02
+		if(btn(➡️)) ldir-=.02
+		if(btn(⬆️))	lfrc+=.1
+		if(btn(⬇️)) lfrc-=.1
+		lfrc=mid(1,lfrc,5)
+		
+		if(btnp(🅾️)) then
+			bal.x+=cos(ldir)*lfrc
+			bal.y+=sin(ldir)*lfrc
+			bal.act=true
+		end
+	else
+		bal_do()
+	end
+	
+	for s in all(smoke) do
+		s.y-=.2
+		s.r-=.05
+		s.x+=cos(s.d)*.1
+		s.y+=sin(s.d)*.1
+		if(s.r<=0) del(smoke,s)
+	end
+	
+	camx=bal.x-128/2
+	camx=mid(0,camx,mapw-128)
+end
+
+function
+star_put()
+	local x=camx\10
+	local c={
+		0,1,13,6,7,6,13,1}
+	for s in all(star) do
+		s.c=(s.c+.002)%1
+		pset(
+			flr(s.x-x),
+			s.y,
+			c[1+flr(s.c*14)])
+	end
+	
+	---[[
+	circfill(100-x/2,16,10,7)
+	circfill(100-x/2+4,16-4,10,0)
+	--]]
+end
+
+function
+snow_put()
+	local c={13,1,0}
+	for s in all(snow) do
+		s.dx+=(rnd()-.5)*.1
+		s.dy+=(rnd()-.5)*.1
+		s.dx=mid(-.2,s.dx,.2)
+		s.dy=mid(-.2,s.dy,.2)
+		s.x+=s.dx+.15
+		s.y+=s.dy+.2
+		s.col+=rnd()-.5
+		s.col=mid(1,s.col,#c)
+		
+		if(c[flr(s.col)]>0)then
+			pset(
+				(s.x-camx)%128,
+				(s.y)%128,
+				c[flr(s.col)])
+		end
+	end
+end
+
+function
+_draw()
+	cls()
+	
+	star_put()
+	
+ ter_put(0)
+ 
+	snow_put()
+	
+ ter_put(1)
+ 
+ //circ(128/2,128/2,32+3,1)
+
+ for s in all(smoke) do
+ 	circfill(
+ 		s.x-camx,
+ 		s.y,
+ 		s.r,
+ 		s.c)
+ end
+
+ if(bal.act==true)then
+  circfill(
+	 	bal.x-camx,
+	 	bal.y,
+	 	bal.r-1,
+	 	7)
+ else
+  circfill(
+	 	bal.x-camx,
+	 	bal.y-2,
+	 	bal.r-1,
+	 	7)
+	 	
+ 	spr(4,
+ 		bal.x-camx-3,
+ 		bal.y-5)
+  
+		line(
+			bal.x+cos(ldir)*5-camx,
+	 	bal.y+sin(ldir)*5-2,
+	 	bal.x+cos(ldir)*lfrc*5-camx,
+	 	bal.y+sin(ldir)*lfrc*5-2,
+	 	8)
+ end
+ 
+ --[[
+ line(
+ 	bal.x-camx,
+ 	bal.y,
+ 	bal.x+cos(bal.dir)*5-camx,
+ 	bal.y+sin(bal.dir)*5,
+ 	8)
+ --]]
+ 
+ if(bal.y<0)then
+ 	spr(3,bal.x-camx-4,0)
+ end
+
+ --[[
+ camera(camx,0)
+ local x0=flr(bal.x)-1
+	local x1=flr(bal.x)+1
+	local s=side(
+		x0,ter[x0],
+		x1,ter[x1],
+		bal.x,
+		bal.y)
+	local d=dir(
+		x0,ter[x0],
+		x1,ter[x1])
+	local xm=(x0+x1)\2
+	local ym=ter[xm]
+	line(
+		xm-cos(d)*20,
+	 ym-sin(d)*20,
+	 xm+cos(d)*20,
+	 ym+sin(d)*20,
+		s and 8 or 11)
+	line(
+		xm,
+		ym,
+		xm+cos(d+.25)*20,
+		ym+sin(d+.25)*20,
+		8)
+	camera()
+	
+	print(abs(ter[x0]-ter[x1]))
+	--]]
+	print(bounce)
+end
+-->8
+--util
+
+function
+lerp(x,y,t)
+	t=mid(0,t,1)
+	return x+t*(y-x)
+end
+
+function
+smooth(a,b,t)
+  t=t*t*t*(t*(t*6-15)+10)
+  return a+(b-a)*t
+end
+
+function
+rrnd(x,y)
+	return x+rnd(y-x)
+end
+
+function
+noise(r,x)
+	v0=r[flr(x)]
+	v1=r[ceil(x)]
+	t=x-flr(x)
+	return
+		smooth(v0,v1,t)
+end
+
+function
+dir(x0,y0,x1,y1)
+	x1=x1 or 0
+	y1=y1 or 0
+	return atan2(x1-x0,y1-y0)
+end
+
+function
+dst(x0,y0,x1,y1)
+	x1=x1 or 0
+	y1=y1 or 0
+	return
+		sqrt((x1-x0)^2+(y1-y0)^2)
+end
+
+function
+side(x0,y0,x1,y1,x,y)
+	a=(x1-x0)*(y-y0)-
+		 (y1-y0)*(x-x0)
+	return (a>0)
+end
+-->8
+--terrain
+
+ter={}
+
+function
+ter_init()	
+	local r={}
+	for i=0,mapw do
+		r[i]=rnd()
+	end
+	
+	for i=0,mapw do
+		ter[i]=
+			128/2+noise(r,i/50)*32
+	end
+	
+	for i=100,120 do
+		//ter[i]=50
+	end
+end
+
+function
+ter_put(layer)
+ for x=0,128 do
+  if(layer==-1)then
+	  local i=flr(x+camx\3)%mapw
+			local y=ter[i]/2+24
+	 	sspr(
+	 		8+i%16,16,
+	 		1,16,
+	 		x,y,
+	 		1,128-y+1)
+ 	elseif(layer==0)then
+	  local i=flr(x+camx\2)%mapw
+			local y=ter[mapw-i-1]/2+32
+	 	sspr(
+	 		8+i%16,16,
+	 		1,16,
+	 		x,y,
+	 		1,128-y+1)
+ 	else
+	 	local i=flr(x+camx)%mapw
+			local y=ter[i]
+	 	sspr(
+	 		8+i%16,0,
+	 		1,16,
+	 		x,y,
+	 		1,128-y+1)
+ 	end
+ end
+end
+__gfx__
+00000000dddddddddddddddd00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000
+00000000dddddddddddddddd00080000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000
+00700700dddddddddddddddd00888000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000
+00077000dddddddddddddddd08888800000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000
+00077000dddddddddddddddd00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000
+00700700dddddddddddddddd00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000
+00000000dddddddddddddddd00000000008880000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000
+00000000dddddddddddddddd00000000000800000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000
+00000000dddddddddddddddd00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000
+00000000dddddddddddddddd00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000
+00000000dddddddddddddddd00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000
+00000000dddddddddddddddd00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000
+00000000dddddddddddddddd00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000
+00000000dddddddddddddddd00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000
+00000000dddddddddddddddd00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000
+00000000dddddddddddddddd00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000
+00000000111111111111111100000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000
+00000000111111111111111100000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000
+00000000111111111111111100000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000
+00000000111111111111111100000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000
+00000000111111111111111100000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000
+00000000111111111111111100000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000
+00000000111111111111111100000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000
+00000000111111111111111100000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000
+00000000111111111111111100000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000
+00000000111111111111111100000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000
+00000000111111111111111100000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000
+00000000111111111111111100000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000
+00000000111111111111111100000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000
+00000000111111111111111100000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000
+00000000111111111111111100000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000
+00000000111111111111111100000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000
